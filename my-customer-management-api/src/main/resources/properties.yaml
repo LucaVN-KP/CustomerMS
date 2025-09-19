@@ -1,0 +1,5 @@
+db:
+   url: jdbc:postgresql://localhost:5432/customermanagement
+   driver: org.postgresql.Driver
+   user: postgres
+   password: postgres

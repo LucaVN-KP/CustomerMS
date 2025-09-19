@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:batch="http://www.mulesoft.org/schema/mule/batch" xmlns:validation="http://www.mulesoft.org/schema/mule/validation" xmlns:jms="http://www.mulesoft.org/schema/mule/jms" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:java="http://www.mulesoft.org/schema/mule/java" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd  http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd http://www.mulesoft.org/schema/mule/java http://www.mulesoft.org/schema/mule/java/current/mule-java.xsd
+http://www.mulesoft.org/schema/mule/jms http://www.mulesoft.org/schema/mule/jms/current/mule-jms.xsd
+http://www.mulesoft.org/schema/mule/validation http://www.mulesoft.org/schema/mule/validation/current/mule-validation.xsd
+http://www.mulesoft.org/schema/mule/batch http://www.mulesoft.org/schema/mule/batch/current/mule-batch.xsd">
+    <http:listener-config name="my-customer-management-api-httpListenerConfig">
+        <http:listener-connection host="0.0.0.0" port="8081" />
+    </http:listener-config>
+    <apikit:config name="my-customer-management-api-config" api="resource::f753f411-2239-42a5-a27b-850bccb29669:my-customer-management-api:1.0.24:raml:zip:my-customer-management-api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" />
+    <db:config name="Database_Config" doc:name="Database Config" doc:id="5f903028-e491-4735-a15c-5cf09c6c1c89">
+        <db:generic-connection url="${db.url}" driverClassName="${db.driver}" user="${db.user}" password="${db.password}" />
+    </db:config>
+	<configuration-properties doc:name="Configuration properties" doc:id="516fac4f-d5a5-4f2d-8ca9-d1450e3b195e" file="properties.yaml" />
+	<jms:config name="JMS_Config" doc:name="JMS Config" doc:id="2279cceb-3484-4b04-a1f1-8444d3af2288" >
+		<jms:active-mq-connection >
+			<jms:factory-configuration brokerUrl="tcp://localhost:61616" />
+		</jms:active-mq-connection>
+	</jms:config>
+	<flow name="my-customer-management-api-main">
+        <http:listener config-ref="my-customer-management-api-httpListenerConfig" path="/api/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:router config-ref="my-customer-management-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:BAD_REQUEST">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Bad request"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">400</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:METHOD_NOT_ALLOWED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Method not allowed"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">405</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_ACCEPTABLE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not acceptable"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">406</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:UNSUPPORTED_MEDIA_TYPE">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Unsupported media type"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">415</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+            <on-error-propagate type="APIKIT:NOT_IMPLEMENTED">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Not Implemented"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">501</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+			<on-error-propagate enableNotifications="true" logException="true" doc:name="On Error Propagate" doc:id="ff511d42-3b19-44a5-b93e-ac06ca9f8be4" type="ANY">
+				<set-payload value="#[error.description]" doc:name="Set Payload" doc:id="5b8bdfba-a2c7-4edc-9d9d-99c480e098df" />
+			</on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="my-customer-management-api-console">
+        <http:listener config-ref="my-customer-management-api-httpListenerConfig" path="/console/*">
+            <http:response statusCode="#[vars.httpStatus default 200]">
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:response>
+            <http:error-response statusCode="#[vars.httpStatus default 500]">
+                <http:body>#[payload]</http:body>
+                <http:headers>#[vars.outboundHeaders default {}]</http:headers>
+            </http:error-response>
+        </http:listener>
+        <apikit:console config-ref="my-customer-management-api-config" />
+        <error-handler>
+            <on-error-propagate type="APIKIT:NOT_FOUND">
+                <ee:transform doc:name="Transform Message">
+                    <ee:message>
+                        <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{message: "Resource not found"}]]></ee:set-payload>
+                    </ee:message>
+                    <ee:variables>
+                        <ee:set-variable variableName="httpStatus">404</ee:set-variable>
+                    </ee:variables>
+                </ee:transform>
+            </on-error-propagate>
+        </error-handler>
+    </flow>
+    <flow name="get:\customer:my-customer-management-api-config">
+        <db:select doc:name="Select" doc:id="f10a5c71-e57d-41b8-bef3-584cec6e37f3" config-ref="Database_Config" target="customers">
+            <db:sql><![CDATA[SELECT "Name","Surname","PhoneNumber","TierDescription","CreateDate" 
+FROM test."V_CUSTOMER" AS v 
+WHERE v."TierDescription"= :cerca]]></db:sql>
+            <db:input-parameters><![CDATA[#[{'cerca': attributes.queryParams.Tier}]]]></db:input-parameters>
+        </db:select>
+		<ee:transform doc:name="Transform Message" doc:id="dae0999f-154c-4cf4-81ff-44027f06822a">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+var XMLdata = readUrl("classpath://Responses.xml", "application/xml")
+var resp = XMLdata.responses.*response
+var respGet = resp[?($.method=="GET")][0]
+var respPost = resp[?($.method=="POST")][0]
+---
+{
+    Responses:
+    {
+        ResponsesGetOK:{
+            method: respGet.method,
+            sentence: respGet.*sentence[?($.@attribute=="OK")][0],
+            attribute: respGet.*sentence[?($.@attribute=="OK")].@attribute[0]
+        },
+        ResponsesPostOK:{
+            method: respPost.method,
+            sentence: respPost.*sentence[?($.@attribute=="OK")][0],
+            attribute: respPost.*sentence[?($.@attribute=="OK")].@attribute[0]
+        },
+        ResponsesGetKO:{
+            method: respGet.method,
+            sentence: respGet.*sentence[?($.@attribute=="KO")][0],
+            attribute: respGet.*sentence[?($.@attribute=="KO")].@attribute[0]
+        },
+        ResponsesPostKO:{
+            method: respPost.method,
+            sentence: respPost.*sentence[?($.@attribute=="KO")][0],
+            attribute: respPost.*sentence[?($.@attribute=="KO")].@attribute[0]
+        }
+    }
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<ee:transform doc:name="Transform Message" doc:id="4306dea0-044a-4813-a5f2-4e01e591c0d4">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{"Message": payload.Responses[?($.method == "GET" and $.attribute == "OK")][0].sentence,
+"Totale": sizeOf(vars.customers) ++ " clienti trovati",
+"Clienti": vars.customers map ((if (mod($$,5)==0) ($$+1)++") " else "")++($.Name as String)++" "++($.Surname as String))
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+    </flow>
+    <flow name="post:\customer:application\json:my-customer-management-api-config">
+        <db:stored-procedure doc:name="Stored procedure" doc:id="670a7e03-ea6e-44b7-be4c-6a22d18ee0e9" config-ref="Database_Config" target="customer">
+            <db:sql><![CDATA[CALL test.add_customer(:name, :surname, :phone, :tier, :date);]]></db:sql>
+            <db:input-parameters><![CDATA[#[{name: payload.Name, surname: payload.Surname, phone:payload.PhoneNumber, tier: payload.Tier, date: (payload.CreateDate as Date { format: "yyyy-MM-dd" })}]]]></db:input-parameters>
+        </db:stored-procedure>
+		<ee:transform doc:name="Transform Message" doc:id="2274611b-0380-4e77-9453-243ee77af487" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+var XMLdata = readUrl("classpath://Responses.xml", "application/xml")
+var a = XMLdata.responses.*response[?($.method == "POST")]
+---
+a.*sentence[?($.@attribute == "OK")][0] ++ ", il cliente " ++ payload.Name ++ " " ++ payload.Surname ++ " è stato aggiunto correttamente."]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<jms:publish doc:name="Publish" doc:id="dff87ee5-6aa3-4429-883b-f6fb02653665" destination="CUSTOMERMANAGEMENT.GET	" config-ref="JMS_Config" persistentDelivery="true">
+			<jms:message >
+				<jms:body ><![CDATA[#[%dw 2.0
+output application/json
+---
+payload]]]></jms:body>
+			</jms:message>
+		</jms:publish>
+    </flow>
+</mule>
