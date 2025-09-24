@@ -11,7 +11,7 @@ http://www.mulesoft.org/schema/mule/batch http://www.mulesoft.org/schema/mule/ba
         <db:generic-connection url="${db.url}" driverClassName="${db.driver}" user="${db.user}" password="${db.password}" />
     </db:config>
 	<configuration-properties doc:name="Configuration properties" doc:id="516fac4f-d5a5-4f2d-8ca9-d1450e3b195e" file="properties.yaml" />
-	<jms:config name="JMS_Config" doc:name="JMS Config" doc:id="2279cceb-3484-4b04-a1f1-8444d3af2288" >
+	<jms:config name="JMS_Config" doc:name="JMS Config" doc:id="3db152c1-9f88-4db9-90c1-683f5b8e3546" >
 		<jms:active-mq-connection >
 			<jms:factory-configuration brokerUrl="tcp://localhost:61616" />
 		</jms:active-mq-connection>
@@ -208,7 +208,7 @@ var a = XMLdata.responses.*response[?($.method == "POST")]
 a.*sentence[?($.@attribute == "OK")][0] ++ ", il cliente " ++ payload.Name ++ " " ++ payload.Surname ++ " è stato aggiunto correttamente."]]></ee:set-payload>
 			</ee:message>
 		</ee:transform>
-		<jms:publish doc:name="Publish" doc:id="dff87ee5-6aa3-4429-883b-f6fb02653665" destination="CUSTOMERMANAGEMENT.GET	" config-ref="JMS_Config" persistentDelivery="true">
+		<jms:publish doc:name="Publish" doc:id="dff87ee5-6aa3-4429-883b-f6fb02653665" destination="CUSTOMERMANAGEMENT.GET	" persistentDelivery="true" config-ref="JMS_Config">
 			<jms:message >
 				<jms:body ><![CDATA[#[%dw 2.0
 output application/json
